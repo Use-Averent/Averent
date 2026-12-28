@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "averent",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "minify": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/mcp", "/api/*", "/s/*"]
+  },
+  "ai": { "binding": "AI" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "assent-db", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "ratelimits": [
+    { "name": "RATE", "namespace_id": "4663", "simple": { "limit": 90, "period": 60 } },
+    { "name": "RATE_AI", "namespace_id": "4664", "simple": { "limit": 20, "period": 60 } }
+  ],
+  "workers_dev": true,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true },
+  "vars": {
+    // Free public RPC. For your own provider run: npx wrangler secret put PRIVATE_RPC_URL
+    "RPC_URL": "https://rpc.mainnet.chain.robinhood.com",
+    // Used in this order when the first one is busy, which happens often from Cloudflare.
+    "RPC_BACKUPS": "https://robinhood-rpc.publicnode.com,https://robinhood.drpc.org",
+    // Reads new token launches when the first one is busy.
+    "LOGS_BACKUP": "https://4663.rpc.thirdweb.com",
+    // Swap fee in basis points (50 = 0.50%, maximum 100). It is only charged
+    // when FEE_WALLET holds an address, and it is always shown on the slip.
+    "FEE_BPS": "50",
+    "FEE_WALLET": "",
+    // Your token. When filled in, it appears in the menu bar on every page.
+    "TOKEN_ADDRESS": "",
+    "TOKEN_SYMBOL": "",
+    // Countries where Robinhood Stock Tokens are not offered.
+    "STOCK_CLOSED_COUNTRIES": "US,CA,GB,CH"
+  }
+}
