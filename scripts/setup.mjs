@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { wrangler } from "./run.mjs";
 
-const CONFIG = new URL("../wrangler.jsonc", import.meta.url), NAME = "assent-db";
+const CONFIG = new URL("../wrangler.jsonc", import.meta.url), NAME = "averent-db";
 const step = (t) => console.log(`\n== ${t}`);
 
 step("1/4 Cloudflare account");

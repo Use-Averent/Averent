@@ -40,6 +40,6 @@ let sql = readFileSync("schema.sql", "utf8") + "\n";
 for (let i = 0; i < rows.length; i += 400) sql += `INSERT OR IGNORE INTO history (symbol, ts, price) VALUES ${rows.slice(i, i + 400).join(",")};\n`;
 sql += "DELETE FROM cache WHERE key LIKE 'chart:%' OR key = 'dayago';\n";
 writeFileSync(FILE, sql);
-wrangler(["d1", "execute", "assent-db", "--remote", `--file=${FILE}`, "--yes"], { quiet: true });
+wrangler(["d1", "execute", "averent-db", "--remote", `--file=${FILE}`, "--yes"], { quiet: true });
 rmSync(FILE);
 console.log(`Saved ${rows.length} prices.`);

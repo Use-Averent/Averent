@@ -80,11 +80,11 @@ const wallet = (() => {
     return l;
   };
   const set = (w) => { now = w; const b = $("#connect"); if (b) b.textContent = w ? short(w.address) : "Connect wallet"; hear.forEach((f) => f(w)); };
-  const use = (x, address) => { set({ provider: x.provider, address, id: x.id }); store.set("assent-wallet", x.id); if (!x.provider._averent) { x.provider._averent = true; x.provider.on?.("accountsChanged", (a) => set(a[0] ? { provider: x.provider, address: a[0], id: x.id } : null)); } return now; };
+  const use = (x, address) => { set({ provider: x.provider, address, id: x.id }); store.set("averent-wallet", x.id); if (!x.provider._averent) { x.provider._averent = true; x.provider.on?.("accountsChanged", (a) => set(a[0] ? { provider: x.provider, address: a[0], id: x.id } : null)); } return now; };
   const open = async (x) => { const [a] = await x.provider.request({ method: "eth_requestAccounts" }); if (!a) throw new Error("The wallet did not share an address."); return use(x, a); };
   const box = (...kids) => { const p = $("#picker"); p.replaceChildren(h("div", {}, ...kids, h("button", { class: "btn white small", type: "button", style: "margin-top:12px", onclick: () => p.replaceChildren() }, "Close"))); };
   setTimeout(async () => { // reconnects quietly when the wallet still remembers this site
-    const x = list().find((y) => y.id === store.get("assent-wallet")); if (!x || now) return;
+    const x = list().find((y) => y.id === store.get("averent-wallet")); if (!x || now) return;
     const [a] = await x.provider.request({ method: "eth_accounts" }).catch(() => []); if (a && !now) use(x, a);
   }, 350);
   return {
@@ -109,7 +109,7 @@ const wallet = (() => {
       }
       if (Number(await provider.request({ method: "eth_chainId" })) !== 4663) throw new Error("Switch your wallet to Robinhood Chain, then try again.");
     },
-    drop() { store.set("assent-wallet", null); set(null); },
+    drop() { store.set("averent-wallet", null); set(null); },
     say(e) { return e?.code === 4001 || /reject|denied|cancel/i.test(e?.message ?? "") ? "You closed the request in your wallet. Nothing was sent." : e?.message ?? ""; },
   };
 })();

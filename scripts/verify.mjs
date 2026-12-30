@@ -16,7 +16,7 @@ const store = ["--persist-to", ".wrangler/verify"];
 let dev = null, log = "";
 if (!live) {
   if (spawnSync(process.execPath, ["site/build.mjs"], { stdio: "inherit" }).status !== 0) process.exit(1);
-  wrangler(["d1", "execute", "assent-db", "--local", "--file=schema.sql", ...store, ...config], { quiet: true });
+  wrangler(["d1", "execute", "averent-db", "--local", "--file=schema.sql", ...store, ...config], { quiet: true });
   dev = spawn("npx", ["wrangler", "dev", "--port", String(PORT), "--log-level", "error", ...store, ...config], { shell: win, detached: !win, stdio: ["ignore", "pipe", "pipe"] });
   dev.stdout.on("data", (d) => { log += d; }); dev.stderr.on("data", (d) => { log += d; });
 }

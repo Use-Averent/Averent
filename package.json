@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node site/build.mjs",
-    "dev": "npm run build && wrangler d1 execute assent-db --local --file=schema.sql && wrangler dev",
+    "dev": "npm run build && wrangler d1 execute averent-db --local --file=schema.sql && wrangler dev",
     "check": "tsc --noEmit",
     "setup": "node scripts/setup.mjs",
     "deploy": "npm run build && wrangler deploy",
