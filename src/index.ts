@@ -4,9 +4,8 @@ import { context, resolveToken, toAddress, UserError, type Env } from "./chain";
 import { scanToken, type Policy } from "./checks";
 import { cleanUp, loadDraft, recheck, recordSent } from "./drafts";
 import { listLaunches, syncLaunches } from "./launches";
-import { assetPage, marketRows, RANGES, remember, syncPayWith, syncOfficial } from "./markets";
+import { assetPage, marketRows, RANGES, remember } from "./markets";
 import { CLOSED_TEXT, stockByAddress, stocksClosedIn } from "./stocks";
-import { BestWithUsdg } from "./swap";
 import { answer } from "./terminal";
 import { allowances, createServer, feeOf, runTool, walletOverview } from "./tools";
 
@@ -89,8 +88,10 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
 
   if (path === "/launches") {
     return cached(url, 15, async () => {
-      const synced = await syncLaunches(c, 4).then(() => true, (e) => { console.error(e); return false; });
-      const rows = await listLaunches(c, { limit: Math.min(50, Math.max(1, Number(q.get("limit")) || 30)), version: q.get("version") ?? undefined, search: q.get("search")?.slice(0, 40) || undefined });
+      // The list answers from the database at once. New launches are read after the answer (see fetch below).
+      let synced = !!(await env.DB.prepare("SELECT 1 AS ok FROM launches LIMIT 1").first());
+      if (!synced) synced = await syncLaunches(c, 4).then(() => true, (e) => { console.error(e); return false; });
+      const rows = await listLaunches(c, { limit: Math.min(50, Math.max(1, Number(q.get("limit")) || 30)), pair: q.get("pair") ?? undefined, search: q.get("search")?.slice(0, 40) || undefined });
       return { launches: rows, synced };
     });
   }
@@ -100,11 +101,11 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
       const t = await resolveToken(c, q.get("token") ?? "");
       if (t.native) throw new UserError("ETH is the gas token. Paste a token contract address instead.");
       const s = await scanToken(c, t);
-      return { address: t.address, name: t.name, symbol: t.symbol, level: s.level, signals: s.signals, supply: s.supply, launchStatus: s.launchStatus, progressPct: s.progressPct };
+      return { address: t.address, name: t.name, symbol: t.symbol, level: s.level, signals: s.signals, supply: s.supply, launchStatus: s.launchStatus };
     });
   }
 
-  if (path === "/markets") return cached(url, 20, async () => { await syncPayWith(c, true).catch((e) => console.error(e)); const m = await marketRows(c); return { markets: m.rows, ts: m.ts }; });
+  if (path === "/markets") return cached(url, 20, async () => { const m = await marketRows(c); return { markets: m.rows, ts: m.ts }; });
 
   if (path === "/asset") {
     const range = q.get("range") ?? "7d";
@@ -114,7 +115,7 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
   }
 
   if (path === "/quote") {
-    const r = await runTool(c, url.origin, { wallet: null, maxEth: null, strict: false, recipients: [] }, "swap_quote", { from_token: q.get("from") ?? "", to_token: q.get("to") ?? "", amount: q.get("amount") ?? "" }).catch((e) => { if (e instanceof BestWithUsdg) return { data: { useUsdg: e.swap } }; throw e; });
+    const r = await runTool(c, url.origin, { wallet: null, maxEth: null, strict: false, recipients: [] }, "swap_quote", { from_token: q.get("from") ?? "", to_token: q.get("to") ?? "", amount: q.get("amount") ?? "" });
     return json(r.data);
   }
 
@@ -124,7 +125,7 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
     if (!text) throw new UserError("Paste something to check first.");
     const none = { wallet: null, maxEth: null, strict: false, recipients: [] };
     if (/^0x[0-9a-fA-F]{64}$/.test(text)) { const r = await runTool(c, url.origin, none, "explain_transaction", { hash: text }); return json({ kind: "transaction", text: r.text, ...r.data }); }
-    if (/^0x[0-9a-fA-F]{40}$/.test(text) || /^\$?[A-Za-z]{1,6}$/.test(text)) {
+    if (/^0x[0-9a-fA-F]{40}$/.test(text) || /^\$?[A-Za-z.]{1,7}$/.test(text)) {
       const t = await resolveToken(c, text);
       if (t.native) throw new UserError("ETH is the gas token. Paste a token, a transaction or a message instead.");
       const r = await runTool(c, url.origin, none, "scan_token", { token: t.address });
@@ -201,8 +202,23 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
 export const pauseMessage = (host: string, action: string, wallet: string, issued: string) =>
   `Averent (${host})\n\nAction: ${action} this wallet\nWallet: ${getAddress(wallet)}\nIssued: ${issued}\n\nThis signature is free and moves no funds.`;
 
+/** True for one visit at a time, at most once per `every` seconds. */
+async function myTurn(env: Env, name: string, every: number): Promise<boolean> {
+  const now = Math.floor(Date.now() / 1000);
+  const turn = await env.DB.prepare("INSERT INTO cursors (name, value) VALUES (?1, ?2) ON CONFLICT(name) DO UPDATE SET value = ?2 WHERE value <= ?3").bind(name, now, now - every).run();
+  return turn.meta.changes > 0;
+}
+/** Runs after the answer was sent: writes down prices, reads new launches and clears old rows. */
+async function upkeep(env: Env, every: number): Promise<void> {
+  const c = context(env), log = (e: unknown) => console.error(e);
+  await Promise.all([
+    myTurn(env, "upkeep", every).then((ok) => (ok ? Promise.all([remember(c).catch(log), cleanUp(c).catch(log)]) : null)).catch(log),
+    myTurn(env, "reading", 20).then((ok) => (ok ? syncLaunches(c, 6) : null)).catch(log),
+  ]);
+}
+
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.pathname === "/mcp") {
@@ -231,21 +247,20 @@ export default {
       return out;
     }
 
+    // Every page asks for the status, so visits keep prices and launches fresh without a timer.
+    if (url.pathname === "/api/status" || url.pathname === "/api/launches") ctx.waitUntil(upkeep(env, 300));
     if (url.pathname.startsWith("/api/")) {
       try { return await api(request, env, url); } catch (e) {
         if (e instanceof UserError) return json({ error: e.message }, 400);
         console.error(e);
-        return json({ error: "Robinhood Chain did not answer in time. Try again in a moment." }, 502);
+        return json({ error: "Base did not answer in time. Try again in a moment." }, 502);
       }
     }
     return env.ASSETS.fetch(request);
   },
 
-  async scheduled(event, env, ctx) {
-    const c = context(env);
-    // The free plan allows 50 outside requests per run, so the two jobs take turns.
-    const prices = Math.floor(event.scheduledTime / 300_000) % 2 === 0 || !(await env.DB.prepare("SELECT 1 FROM cache WHERE key = 'official'").first());
-    ctx.waitUntil(Promise.allSettled([prices ? syncOfficial(c) : Promise.all([syncLaunches(c, 12), syncPayWith(c)]), remember(c), cleanUp(c)]).then((r) => r.forEach((x) => x.status === "rejected" && console.error(x.reason))));
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(upkeep(env, 60));
   },
 } satisfies ExportedHandler<Env>;
 

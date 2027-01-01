@@ -31,10 +31,9 @@ CREATE TABLE IF NOT EXISTS pauses (
 
 CREATE TABLE IF NOT EXISTS launches (
   token TEXT PRIMARY KEY,
-  version TEXT NOT NULL,
+  pool TEXT NOT NULL,
   deployer TEXT NOT NULL,
   pair TEXT NOT NULL,
-  curve TEXT,
   block INTEGER NOT NULL,
   ts INTEGER NOT NULL,
   name TEXT,

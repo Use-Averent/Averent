@@ -2,7 +2,7 @@
 function startAverent({ view, location, fetch, every, history }) {
 const $ = (s, r = view) => r.querySelector(s), $$ = (s, r = view) => [...r.querySelectorAll(s)];
 const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)").matches, PAGE = $("[data-page]")?.dataset.page ?? view.dataset?.page ?? document.body.dataset.page;
-const EXPLORER = "https://robinhoodchain.blockscout.com", MCP = location.origin + "/mcp";
+const EXPLORER = "https://basescan.org", MCP = location.origin + "/mcp";
 const SIG = "M4 50C16 14 30 4 31 22C32 44 14 58 21 41C32 17 47 31 44 42C52 25 60 27 58 40C66 23 74 29 71 41C83 12 95 3 90 23C85 42 78 47 93 38C111 27 120 31 113 42C131 31 154 37 206 20";
 
 /** Builds nodes from data. Text from the chain is always set as text, never as HTML. */
@@ -60,7 +60,7 @@ async function status() {
   try {
     const s = await get("/status"), lamp = $(".live i"); lamp.classList.toggle("off", !s.rpc);
     if (s.block) { head = s.block; headAt = performance.now(); }
-    if (s.token) { const c = $("#ca"); c.hidden = false; c.href = `https://ponsfamily.com/launchpad/${s.token.address}`; c.target = "_blank"; c.rel = "noopener"; c.replaceChildren(...(s.token.symbol ? [`$${s.token.symbol}`] : []), h("span", { class: "mono" }, short(s.token.address))); }
+    if (s.token) { const c = $("#ca"); c.hidden = false; c.href = `${EXPLORER}/token/${s.token.address}`; c.target = "_blank"; c.rel = "noopener"; c.replaceChildren(...(s.token.symbol ? [`$${s.token.symbol}`] : []), h("span", { class: "mono" }, short(s.token.address))); }
     return s;
   } catch { return null; }
 }
@@ -69,7 +69,7 @@ every(() => { if (head) $("#block").textContent = "Block " + Math.floor(head + M
 
 /* ---------- wallets (EIP-6963, plus the wallet's own browser on a phone) ---------- */
 const wallet = (() => {
-  const found = new Map(), hear = [], HEX = "0x1237";
+  const found = new Map(), hear = [], HEX = "0x2105";
   let now = null;
   addEventListener("eip6963:announceProvider", (e) => { if (e.detail?.info?.uuid) found.set(e.detail.info.rdns || e.detail.info.uuid, e.detail); });
   dispatchEvent(new Event("eip6963:requestProvider"));
@@ -102,12 +102,12 @@ const wallet = (() => {
       return new Promise((ok, no) => box(h("b", {}, "Choose a wallet"), h("div", { class: "wallets" }, l.map((x) => h("button", { class: "btn white", type: "button", onclick: () => { $("#picker").replaceChildren(); open(x).then(ok, no); } }, /^data:image\//.test(x.icon ?? "") && h("img", { src: x.icon.trim(), alt: "" }), x.name)))));
     },
     async chain(provider) {
-      if (Number(await provider.request({ method: "eth_chainId" })) === 4663) return;
+      if (Number(await provider.request({ method: "eth_chainId" })) === 8453) return;
       try { await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: HEX }] }); } catch (e) {
         if (e.code === 4001) throw e;
-        await provider.request({ method: "wallet_addEthereumChain", params: [{ chainId: HEX, chainName: "Robinhood Chain", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], blockExplorerUrls: [EXPLORER] }] });
+        await provider.request({ method: "wallet_addEthereumChain", params: [{ chainId: HEX, chainName: "Base", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://mainnet.base.org"], blockExplorerUrls: [EXPLORER] }] });
       }
-      if (Number(await provider.request({ method: "eth_chainId" })) !== 4663) throw new Error("Switch your wallet to Robinhood Chain, then try again.");
+      if (Number(await provider.request({ method: "eth_chainId" })) !== 8453) throw new Error("Switch your wallet to Base, then try again.");
     },
     drop() { store.set("averent-wallet", null); set(null); },
     say(e) { return e?.code === 4001 || /reject|denied|cancel/i.test(e?.message ?? "") ? "You closed the request in your wallet. Nothing was sent." : e?.message ?? ""; },
@@ -167,7 +167,7 @@ function slip(data, { onNext, big } = {}) {
     if (state === "waiting") foot.push(h("button", { class: "btn ink", type: "button", disabled: busy, onclick: sign }, busy ? "Check your wallet" : w ? "Sign in your wallet" : "Connect wallet to sign"),
       !mine && h("p", { class: "err" }, `This slip is made out to ${short(d.from)}. Switch your wallet to that account.`), h("p", { class: "foot" }, "Valid for 30 minutes. Your wallet shows the same details before you confirm."));
     else if (state === "expired") foot.push(h("p", { class: "foot" }, "This slip has expired. Ask again to print a new one."));
-    else { foot.push(h("p", {}, { sent: "Signed. Waiting for Robinhood Chain…", confirmed: data.next ? "Approved. Printing the next slip." : "Done. It is confirmed on Robinhood Chain.", failed: "It did not go through. Only the network fee was used." }[state])); if (d?.txHash) foot.push(h("a", { class: "btn white", style: "margin-top:12px", href: `${EXPLORER}/tx/${d.txHash}`, ...outside }, "See it on the explorer")); }
+    else { foot.push(h("p", {}, { sent: "Signed. Waiting for Base…", confirmed: data.next ? "Approved. Printing the next slip." : "Done. It is confirmed on Base.", failed: "It did not go through. Only the network fee was used." }[state])); if (d?.txHash) foot.push(h("a", { class: "btn white", style: "margin-top:12px", href: `${EXPLORER}/tx/${d.txHash}`, ...outside }, "See it on the explorer")); }
     box.replaceChildren(...slipBody(data), line, ...foot.filter(Boolean), h("p", { class: "err", role: "alert" }, msg));
   };
   async function load() { d = await get("/slips/" + id); state = d.status; }
@@ -227,9 +227,9 @@ const pages = {
     const line = (cls, text) => { const p = h("div", { class: cls }, text); crt.append(p); while (crt.children.length > 16) crt.firstChild.remove(); return p; };
     const type = async (el, text, ms = 26) => { if (calm) { el.textContent = text; return; } for (let i = 1; i <= text.length; i++) { el.textContent = text.slice(0, i); await wait(ms); } };
     const SHOW = [
-      { ask: "buy $20 of NVDA", say: "Best pool found. 0.4% from Robinhood's price.", slip: { title: "Swap 0.01365 ETH for about 0.1489 NVDA", details: [{ label: "Pay", value: "0.01365 ETH" }, { label: "Receive at least", value: "0.1474 NVDA" }], checks: [{ level: "pass", text: "Simulated, and it goes through." }, { level: "pass", text: "Official NVDA contract." }] }, ok: true },
+      { ask: "buy $20 of NVDA", say: "Best pool found. 0.4% from the reference price.", slip: { title: "Swap 0.01252 ETH for about 0.1411 NVDA", details: [{ label: "Pay", value: "0.01252 ETH" }, { label: "Receive at least", value: "0.1397 NVDA" }], checks: [{ level: "pass", text: "Simulated, and it goes through." }, { level: "pass", text: "Official NVDA contract." }] }, ok: true },
       { ask: "send 1 ETH to 0x8b3E…41d7", say: "Caught it. That address copies one you know.", slip: { title: "Send 1 ETH to 0x8b3E…41d7", details: [{ label: "Send", value: "1 ETH" }, { label: "To", value: "0x8b3E…41d7" }], checks: [{ level: "block", text: "Looks like a saved address, but is a different one." }] }, ok: false },
-      { ask: "$60 of NVDA + TSLA + GLD", say: "Three assets, one signature.", slip: { title: "Buy 3 assets with 0.041 ETH", details: [{ label: "NVDA", value: "33.3%" }, { label: "TSLA", value: "33.3%" }, { label: "GLD", value: "33.4%" }], checks: [{ level: "pass", text: "Price impact is low on every asset." }] }, ok: true },
+      { ask: "$60 of NVDA + TSLA + GOOGL", say: "Three assets, one signature.", slip: { title: "Buy 3 assets with 0.0376 ETH", details: [{ label: "NVDA", value: "33.3%" }, { label: "TSLA", value: "33.3%" }, { label: "GOOGL", value: "33.4%" }], checks: [{ level: "pass", text: "Price impact is low on every asset." }] }, ok: true },
     ];
     // What is about to be signed, written on the screen of the machine.
     const facts = (d) => { line("ti", d.title); (d.details ?? []).slice(0, 3).forEach((l) => crt.append(h("div", { class: "ro" }, l.label, h("b", {}, isAddr(l.value) ? short(l.value) : l.value)))); [...d.checks].sort((x, y) => "bwp".indexOf(x.level[0]) - "bwp".indexOf(y.level[0])).slice(0, 2).forEach((c) => crt.append(h("div", { class: "ck" }, icon(c.level), c.text))); };
@@ -274,7 +274,7 @@ const pages = {
   terminal() {
     const log = $("#log"), form = $("#ask"), input = $("#q"), slips = $("#slips"), past = []; let at = 0, busy = false;
     const add = (...n) => { log.append(...n); log.scrollTop = log.scrollHeight; };
-    const TRY = ["price NVDA", "buy $20 of TSLA", "buy $50 of NVDA + MSFT + GLD", "gaps", "check PONS", "swap 0.01 ETH to USDG", "wallet", "help"];
+    const TRY = ["price NVDA", "buy $20 of TSLA", "buy $50 of NVDA + MSFT + GOOGL", "gaps", "check cbBTC", "swap 0.01 ETH to USDC", "wallet", "help"];
     const empty = () => slips.replaceChildren(h("p", { class: "quiet", style: "color:#5e5000" }, "Ask for a swap, a basket or a transfer, and the slip is printed here."));
     empty(); $("#sugg").append(...TRY.map((t) => h("button", { type: "button", onclick: () => run(t) }, t)));
     add(h("p", { class: "hi" }, "What would you like to do?"), h("p", { class: "say" }, "Ask in your own words, in any language, or type a command."), h("div", { class: "chips" }, ["price NVDA", "buy $20 of TSLA", "markets", "help"].map((t) => h("button", { type: "button", onclick: () => run(t) }, t))));
@@ -291,7 +291,7 @@ const pages = {
       if (c.type === "text") add(h("p", { class: "say " + (c.tone ?? "") }, c.text));
       else if (c.type === "slip") { const s = slip(c.data, { onNext: () => run(again) }), wide = matchMedia("(min-width:901px)").matches; if (wide) { if (!$(".slip", slips)) slips.replaceChildren(); slips.prepend(h("div", { style: "margin-bottom:18px" }, s)); $(".traycol").scrollTop = 0; add(h("p", { class: c.data.verdict === "block" ? "bad" : "good" }, c.data.verdict === "block" ? "Blocked. The slip on the right says why." : `Printed: ${c.data.title}. Sign it on the right.`)); } else add(s); }
       else if (c.type === "table") add(h("div", { class: "scroll" }, c.title && h("h3", {}, c.title), h("table", {}, h("tbody", {}, h("tr", {}, c.head.map((x) => h("th", {}, x))), c.rows.map((r) => h("tr", {}, r.map((x) => h("td", {}, cellOf(x)))))))));
-      else if (c.type === "asset") add(h("div", { class: "spark" }, h("p", {}, h("a", { href: "/asset?t=" + c.data.symbol }, `${c.data.name} (${c.data.symbol})`)), h("p", { class: "big" }, usd(c.data.price), " ", h("span", { style: "font-size:22px", class: dir(c.data.change24h) }, pct(c.data.change24h))), c.data.chart.length > 1 && chart(c.data.chart, { height: 120, light: true }), c.data.official && h("p", {}, `Robinhood's own price is ${usd(c.data.official)}, a gap of ${pct(c.data.gapPct)}.`), h("div", { class: "chips", style: "margin-top:10px" }, c.data.symbol !== "ETH" && h("button", { type: "button", onclick: () => run(`buy $20 of ${c.data.symbol}`) }, `buy $20 of ${c.data.symbol}`))));
+      else if (c.type === "asset") add(h("div", { class: "spark" }, h("p", {}, h("a", { href: "/asset?t=" + c.data.symbol }, `${c.data.name} (${c.data.symbol})`)), h("p", { class: "big" }, usd(c.data.price), " ", h("span", { style: "font-size:22px", class: dir(c.data.change24h) }, pct(c.data.change24h))), c.data.chart.length > 1 && chart(c.data.chart, { height: 120, light: true }), c.data.official && h("p", {}, `The reference price is ${usd(c.data.official)}, a gap of ${pct(c.data.gapPct)}.`), h("div", { class: "chips", style: "margin-top:10px" }, c.data.symbol !== "ETH" && h("button", { type: "button", onclick: () => run(`buy $20 of ${c.data.symbol}`) }, `buy $20 of ${c.data.symbol}`))));
       else if (c.type === "scan") add(scanCard(c.data));
       else if (c.type === "wallet") add(h("div", { class: "scroll" }, h("h3", {}, c.data.totalUsd !== null ? `${short(c.data.wallet)} holds ${usd(c.data.totalUsd)}` : short(c.data.wallet)), h("table", {}, h("tbody", {}, c.data.holdings.map((r) => h("tr", {}, h("td", {}, r.token), h("td", {}, r.amount), h("td", {}, usd(r.usd))))))));
       else if (c.type === "chips") add(h("div", { class: "chips" }, c.items.map((t) => h("button", { type: "button", onclick: () => run(t).then(() => { if (t === "connect wallet" && wallet.now) run(again); }) }, t))));
@@ -303,12 +303,12 @@ const pages = {
   },
 
   markets() {
-    const COL = [["Asset", "symbol"], ["Price", "price"], ["24h", "change24h"], ["Volume 24h", "volume24h"], ["Liquidity", "liquidity"], ["Gap to Robinhood", "gapPct"]]; let rows = [], kind = "", sort = "liquidity", down = true;
+    const COL = [["Asset", "symbol"], ["Price", "price"], ["24h", "change24h"], ["Volume 24h", "volume24h"], ["Liquidity", "liquidity"], ["Gap to reference", "gapPct"]]; let rows = [], kind = "", sort = "liquidity", down = true;
     const draw = () => {
       const q = $("#find").value.trim().toLowerCase(), list = rows.filter((r) => (!kind || r.kind === kind) && (!q || (r.symbol + " " + r.name).toLowerCase().includes(q))).sort((a, b) => { const x = a[sort], y = b[sort]; if (x === null) return 1; if (y === null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * (down ? -1 : 1); });
       $("#mh").replaceChildren(...COL.map(([t, k], i) => h("th", { class: i ? "r" : "", "aria-sort": k === sort ? (down ? "descending" : "ascending") : null }, h("button", { type: "button", onclick: () => { if (sort === k) down = !down; else { sort = k; down = k !== "symbol"; } draw(); } }, t))), h("th", {}));
       $("#mb").replaceChildren(...(list.length ? list.map((r) => h("tr", {}, h("td", {}, h("a", { href: "/asset?t=" + r.symbol }, h("b", {}, r.symbol), h("small", {}, r.name))), h("td", { class: "r pr" }, usd(r.price)), h("td", { class: "r " + dir(r.change24h) }, pct(r.change24h)), h("td", { class: "r" }, big(r.volume24h)), h("td", { class: "r" }, big(r.liquidity)),
-        h("td", { class: "r" }, r.gapPct === null ? "–" : [pct(r.gapPct), h("span", { class: "gapbar", "aria-hidden": "true" }, h("i", { style: `background:${r.gapPct >= 0 ? "var(--ink)" : "var(--block)"};${r.gapPct >= 0 ? "left" : "right"}:50%;width:${Math.min(50, Math.abs(r.gapPct) * 16)}%` }))]), h("td", { class: "r" }, r.symbol === "ETH" ? h("a", { class: "btn small white", href: "/swap?from=ETH&to=USDG" }, "Swap") : r.payWith === null ? h("span", { class: "quiet nopool" }, "No pool yet") : h("a", { class: "btn small", href: (r.payWith === "USDG" ? "/swap?from=USDG&to=" : "/swap?to=") + r.symbol }, "Buy")))) : [h("tr", {}, h("td", { colspan: 7, class: "quiet", style: "padding:36px 0" }, rows.length ? "Nothing matches. Try another name." : "Reading prices…"))]));
+        h("td", { class: "r" }, r.gapPct === null ? "–" : [pct(r.gapPct), h("span", { class: "gapbar", "aria-hidden": "true" }, h("i", { style: `background:${r.gapPct >= 0 ? "var(--ink)" : "var(--block)"};${r.gapPct >= 0 ? "left" : "right"}:50%;width:${Math.min(50, Math.abs(r.gapPct) * 16)}%` }))]), h("td", { class: "r" }, r.symbol === "ETH" ? h("a", { class: "btn small white", href: "/swap?from=ETH&to=USDC" }, "Swap") : h("a", { class: "btn small", href: "/swap?to=" + r.symbol }, "Buy")))) : [h("tr", {}, h("td", { colspan: 7, class: "quiet", style: "padding:36px 0" }, rows.length ? "Nothing matches. Try another name." : "Reading prices…"))]));
     };
     const load = async () => { try { const d = await get("/markets"); rows = d.markets; $("#barnote").textContent = `Prices from ${ago(d.ts)}`; draw(); } catch (e) { if (!rows.length) $("#mb").replaceChildren(h("tr", {}, h("td", { colspan: 7, class: "err" }, e.message))); } };
     $$("#tabs button").forEach((b) => b.addEventListener("click", () => { kind = b.dataset.k; $$("#tabs button").forEach((o) => o.setAttribute("aria-pressed", o === b)); draw(); }));
@@ -320,15 +320,14 @@ const pages = {
     const load = async () => {
       try {
         const a = await get(`/asset?t=${encodeURIComponent(t)}&range=${range}`), first = a.chart[0]?.[1], move = first ? (a.chart.at(-1)[1] / first - 1) * 100 : null;
-        document.title = `${a.symbol} ${usd(a.price)} | Averent`; $("#barnote").textContent = a.halted ? "Halted on its exchange" : "";
+        document.title = `${a.symbol} ${usd(a.price)} | Averent`; $("#barnote").textContent = "";
         put(box, h("h1", {}, `${a.name}, ${a.symbol}`), h("p", { class: "price", style: "margin-top:12px" }, usd(a.price)), h("p", { style: "font-size:20px;margin-top:8px" }, h("span", { class: dir(a.change24h) }, pct(a.change24h)), " in 24 hours", move !== null && [", ", h("span", { class: dir(move) }, pct(move)), ` in this chart`]),
           chart(a.chart), h("div", { class: "tabs", style: "margin-top:10px" }, ["24h", "7d", "30d"].map((r) => h("button", { type: "button", "aria-pressed": r === range, onclick: () => { range = r; load(); } }, { "24h": "24 hours", "7d": "7 days", "30d": "30 days" }[r]))),
-          h("dl", { class: "facts" }, [["Robinhood's price", usd(a.official)], ["Gap", pct(a.gapPct)], ["Volume 24h", big(a.volume24h)], ["Liquidity", big(a.liquidity)]].map(([x, y]) => h("div", {}, h("dt", {}, x), h("dd", {}, y)))), a.symbol !== "ETH" && h("p", { class: "quiet", style: "margin-top:20px;overflow-wrap:anywhere" }, "Contract ", h("a", { href: `${EXPLORER}/token/${a.address}`, ...outside }, h("code", {}, a.address))));
+          h("dl", { class: "facts" }, [["Reference price", usd(a.official)], ["Gap", pct(a.gapPct)], ["Volume 24h", big(a.volume24h)], ["Liquidity", big(a.liquidity)]].map(([x, y]) => h("div", {}, h("dt", {}, x), h("dd", {}, y)))), a.symbol !== "ETH" && h("p", { class: "quiet", style: "margin-top:20px;overflow-wrap:anywhere" }, "Contract ", h("a", { href: `${EXPLORER}/token/${a.address}`, ...outside }, h("code", {}, a.address))));
         if (side.children.length) return;
         side.append(...(a.closed ? [h("h2", { style: "font-size:30px" }, `${a.symbol} price and chart`), h("p", {}, "Stock tokens are open in selected countries only. From your country you can swap crypto, send and use every other tool."), h("a", { class: "btn white", href: "/swap" }, "Go to swap")]
-          : a.symbol === "ETH" ? [h("h2", { style: "font-size:30px" }, "Swap ETH"), h("a", { class: "btn ink", href: "/swap?from=ETH&to=USDG" }, "To USDG")]
-          : a.payWith === null ? [h("h2", { style: "font-size:30px" }, "No pool yet"), h("p", {}, `The Buy button for ${a.symbol} appears here once it has a pool.`), h("a", { class: "btn white", href: "/markets" }, "See all markets")]
-          : [h("h2", { style: "font-size:30px" }, `Buy ${a.symbol}`), h("p", {}, a.payWith === "USDG" ? `Pick an amount and the terminal prints the slip. ${a.symbol} trades against USDG, so you pay with USDG.` : "Pick an amount and the terminal prints the slip."), ...[10, 25, 50, 100].map((n) => h("a", { class: "btn white", href: `/terminal?q=${encodeURIComponent(`buy $${n} of ${a.symbol}${a.payWith === "USDG" ? " with USDG" : ""}`)}` }, `$${n}`)), h("a", { class: "btn ink", href: (a.payWith === "USDG" ? "/swap?from=USDG&to=" : "/swap?to=") + a.symbol }, "Another amount"), a.payWith !== "USDG" && h("a", { href: "/basket?add=" + a.symbol }, "Add it to a basket")].filter(Boolean)));
+          : a.symbol === "ETH" ? [h("h2", { style: "font-size:30px" }, "Swap ETH"), h("a", { class: "btn ink", href: "/swap?from=ETH&to=USDC" }, "To USDC")]
+          : [h("h2", { style: "font-size:30px" }, `Buy ${a.symbol}`), h("p", {}, "Pick an amount and the terminal prints the slip."), ...[10, 25, 50, 100].map((n) => h("a", { class: "btn white", href: `/terminal?q=${encodeURIComponent(`buy $${n} of ${a.symbol}`)}` }, `$${n}`)), h("a", { class: "btn ink", href: "/swap?to=" + a.symbol }, "Another amount"), h("a", { href: "/basket?add=" + a.symbol }, "Add it to a basket")]));
       } catch (e) { box.replaceChildren(h("p", { class: "err" }, e.message), h("p", { style: "margin-top:14px" }, h("a", { href: "/markets" }, "See all markets"))); }
     };
     load(); every(() => { if (!document.hidden) load(); }, 45_000);
@@ -338,21 +337,21 @@ const pages = {
     const q = new URLSearchParams(location.search), form = $("#swap"), a = $("#sa"), f = $("#sf"), t = $("#st"), out = $("#so"), route = $("#route"), side = $("#side"); let turn = 0, timer;
     const idle = () => side.replaceChildren(h("div", { class: "idle" }, svg(`<svg viewBox="0 0 200 130" fill="none" stroke="#1b2ad8" stroke-width="3" aria-hidden="true"><path d="M20 92h160v34H20zM46 92V20h108v72" fill="#fff"/><path d="M62 40h76M62 56h76M62 72h40" stroke="#c5cdf6"/><path d="M38 108h124" stroke-width="7"/></svg>`), h("p", {}, "Your slip is printed here, with every check on it.")));
     idle();
-    const fill = (names) => { const from = f.value || (q.get("from") ?? "ETH").toUpperCase(), to = t.value || (q.get("to") ?? "USDG").toUpperCase(); for (const [s, v] of [[f, from], [t, to]]) { s.replaceChildren(...names.map((n) => h("option", { value: n }, n))); s.value = names.includes(v) ? v : names[0]; } };
-    fill([...new Set(["ETH", "USDG", "PONS", (q.get("from") ?? "ETH").toUpperCase(), (q.get("to") ?? "USDG").toUpperCase()])].filter((x) => /^[A-Z]{1,6}$/.test(x)));
+    const fill = (names) => { const from = f.value || (q.get("from") ?? "ETH"), to = t.value || (q.get("to") ?? "USDC"); for (const [s, v] of [[f, from], [t, to]]) { s.replaceChildren(...names.map((n) => h("option", { value: n }, n))); s.value = names.find((n) => n.toUpperCase() === v.toUpperCase()) ?? names[0]; } };
+    fill([...new Set(["ETH", "USDC", "cbBTC", (q.get("from") ?? "ETH").toUpperCase(), (q.get("to") ?? "USDC").toUpperCase()])].filter((x) => /^[A-Z]{1,6}$/.test(x)));
     const args = () => ({ from_token: f.value, to_token: $("#sx").value.trim() || t.value, amount: a.value.trim() });
-    const quote = () => { clearTimeout(timer); const me = ++turn; route.textContent = ""; route.className = "quiet"; const x = args(); if (!(Number(x.amount) > 0) || x.from_token === x.to_token) { out.textContent = "–"; return; } out.textContent = "…"; timer = setTimeout(async () => { try { const d = await get(`/quote?${new URLSearchParams({ from: x.from_token, to: x.to_token, amount: x.amount })}`); if (me === turn && d.useUsdg) { out.textContent = "–"; route.replaceChildren("Best price is with USDG. ", h("button", { class: "btn small", type: "button", style: "margin-left:8px", onclick: () => { const u = d.useUsdg; if (u.from === "USDG") { f.value = "USDG"; a.value = u.amount; } else { t.value = "USDG"; $("#sx").value = ""; } quote(); idle(); } }, d.useUsdg.from === "USDG" ? "Pay with USDG" : "Receive USDG")); return; } if (me === turn) { out.textContent = d.out.replace(/ \S+$/, ""); route.textContent = `${d.route}. ${d.priceImpactPct === null ? "" : `Price impact ${d.priceImpactPct}%. `}${d.averentFeePct ? `Fee ${d.averentFeePct}%, already included.` : ""}`; } } catch (e) { if (me === turn) { out.textContent = "–"; route.textContent = e.message; } } }, 380); };
+    const quote = () => { clearTimeout(timer); const me = ++turn; route.textContent = ""; route.className = "quiet"; const x = args(); if (!(Number(x.amount) > 0) || x.from_token === x.to_token) { out.textContent = "–"; return; } out.textContent = "…"; timer = setTimeout(async () => { try { const d = await get(`/quote?${new URLSearchParams({ from: x.from_token, to: x.to_token, amount: x.amount })}`); if (me === turn) { out.textContent = d.out.replace(/ \S+$/, ""); route.textContent = `${d.route}. ${d.priceImpactPct === null ? "" : `Price impact ${d.priceImpactPct}%. `}${d.averentFeePct ? `Fee ${d.averentFeePct}%, already included.` : ""}`; } } catch (e) { if (me === turn) { out.textContent = "–"; route.textContent = e.message; } } }, 380); };
     [a, f, t, $("#sx")].forEach((el) => el.addEventListener("input", () => { quote(); if ($(".slip", side)) idle(); }));
     $("#flip").addEventListener("click", () => { [f.value, t.value] = [t.value, f.value]; $("#sx").value = ""; quote(); idle(); });
     form.addEventListener("submit", (e) => { e.preventDefault(); const s = Number($("#ss").value); print(side, form, "prepare_swap", { ...args(), slippage_pct: s >= 0.05 && s <= 25 ? s : 1 }); });
     quote();
-    try { const { markets } = await get("/markets"); fill(["ETH", "USDG", "PONS", ...markets.filter((m) => m.kind !== "crypto").map((m) => m.symbol)]); } catch { /* the short list stays */ }
+    try { const { markets } = await get("/markets"); fill(["ETH", "USDC", "cbBTC", ...markets.filter((m) => m.kind !== "crypto").map((m) => m.symbol)]); } catch { /* the short list stays */ }
   },
 
   async basket() {
     const mix = $("#mix"), legs = $("#legs"), form = $("#bform"), COLORS = ["#1b2ad8", "#ffdf3d", "#ffb0cb", "#fff", "#0c1266", "#8df0c4", "#dfe5ff", "#ff8c5a"], LIGHT = ["#fff", "#0c1140", "#0c1140", "#0c1140", "#fff", "#0c1140", "#0c1140", "#0c1140"];
-    const PRE = { "Seven giants": ["AAPL", "AMZN", "GOOGL", "META", "MSFT", "NVDA", "TSLA"], "AI chips": ["NVDA", "AMD", "AVGO", "TSM", "MU"], "Index and gold": ["SPY", "QQQ", "GLD"], "Crypto stocks": ["COIN", "MSTR", "CRCL"], "Space and data": ["SPCX", "PLTR", "TSLA"] };
-    let parts = [], names = ["USDG", "PONS", ...new Set(Object.values(PRE).flat())], eth = null, uid = 0; const add1 = (new URLSearchParams(location.search).get("add") ?? "").toUpperCase();
+    const PRE = { "Seven giants": ["AAPL", "AMZN", "GOOGL", "META", "MSFT", "NVDA", "TSLA"], "AI chips": ["NVDA", "AMD", "AVGO", "MRVL", "MU"], "Index funds": ["IVV", "IQQ", "SOXX"], "Crypto stocks": ["HOOD", "MSTR", "CRCL"], "Space and AI": ["SPCX", "ANT", "PLTR"] };
+    let parts = [], names = ["USDC", "cbBTC", ...new Set(Object.values(PRE).flat())], eth = null, uid = 0; const add1 = (new URLSearchParams(location.search).get("add") ?? "").toUpperCase();
     const even = () => { const n = parts.length, base = Math.floor(100 / n); parts.forEach((p, i) => { p.w = base + (i < 100 - base * n ? 1 : 0); }); };
     const load = (list) => { parts = list.map((s) => ({ s, w: 0, id: uid++ })); even(); draw(); };
     const sum = () => parts.reduce((s, p) => s + p.w, 0);
@@ -370,12 +369,12 @@ const pages = {
     $("#even").addEventListener("click", () => { even(); draw(); }); $("#ba").addEventListener("input", note);
     $("#presets").append(...Object.entries(PRE).map(([n, l]) => h("button", { type: "button", onclick: () => load(l) }, n)));
     form.addEventListener("submit", (e) => { e.preventDefault(); if (sum() !== 100) { $(".err", form).textContent = `The weights add up to ${sum()}%. Change them, or press Split evenly.`; return; } const live = parts.filter((p) => p.w > 0); print($("#side"), form, "prepare_basket", { amount_eth: $("#ba").value.trim(), assets: live.map((p) => ({ token: p.s, weight: p.w })) }); });
-    load(/^[A-Z]{1,6}$/.test(add1) && !PRE["Index and gold"].includes(add1) ? [add1, "SPY", "GLD"] : ["NVDA", "TSLA", "SPY", "GLD"]);
-    try { const { markets } = await get("/markets"); names = ["USDG", "PONS", ...markets.filter((m) => m.kind !== "crypto").map((m) => m.symbol)]; eth = markets.find((m) => m.symbol === "ETH")?.price ?? null; draw(); } catch { /* presets still work */ }
+    load(/^[A-Z]{1,6}$/.test(add1) && !PRE["Index funds"].includes(add1) ? [add1, "IVV", "IQQ"] : ["NVDA", "TSLA", "IVV", "IQQ"]);
+    try { const { markets } = await get("/markets"); names = ["USDC", "cbBTC", ...markets.filter((m) => m.kind !== "crypto").map((m) => m.symbol)]; eth = markets.find((m) => m.symbol === "ETH")?.price ?? null; draw(); } catch { /* presets still work */ }
   },
 
   send() {
-    const form = $("#send"), to = $("#ta"), quad = $("#quad"); $("#tt").append(...["ETH", "USDG", "WETH", "PONS", "NVDA", "TSLA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "SPY", "QQQ", "GLD"].map((x) => h("option", { value: x }, x)));
+    const form = $("#send"), to = $("#ta"), quad = $("#quad"); $("#tt").append(...["ETH", "USDC", "WETH", "cbBTC", "NVDA", "TSLA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "SPCX", "IVV", "IQQ"].map((x) => h("option", { value: x }, x)));
     to.addEventListener("input", () => { const v = to.value.trim(); quad.replaceChildren(...(v.match(/^0x|.{1,4}/g) ?? []).slice(0, 12).map((x) => h("span", {}, x))); });
     form.addEventListener("submit", (e) => { e.preventDefault(); const v = to.value.trim(); if (!isAddr(v)) { $(".err", form).textContent = "The address is 0x followed by 40 characters. Paste it in full."; return; } print($("#side"), form, "prepare_transfer", { to: v, amount: $("#tn").value.trim(), token: $("#tt").value }); });
   },
@@ -386,7 +385,7 @@ const pages = {
       const text = t.value.trim(); if (!text) return t.focus(); out.replaceChildren(h("p", { class: "quiet" }, "Checking", dots()));
       try {
         const d = await get("/check", { text });
-        if (d.kind === "token") { const [c, w] = verdictWord[d.level]; put(out, h("p", { class: "verdict " + c }, w), h("h2", { style: "font-size:34px;margin-bottom:12px" }, `${d.name} (${d.symbol})`), h("div", { class: "two", style: "margin-top:0" }, h("ul", { class: "marks", style: "font-size:18.5px;margin:0" }, d.signals.map((x) => mark({ level: x.good ? "pass" : d.level === "high" ? "block" : "warn", text: x.text }))), h("dl", { class: "rows" }, [["Contract", h("a", { href: `${EXPLORER}/token/${d.address}`, ...outside }, short(d.address))], ["Supply", d.supply], ["Pons", d.launchStatus ?? "Not a Pons launch"]].map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b))))), d.level !== "high" && h("div", { class: "acts" }, h("a", { class: "btn", href: d.stock ? "/asset?t=" + d.symbol : "/swap?token=" + d.address }, d.stock ? "See the price" : "Swap into it"))); }
+        if (d.kind === "token") { const [c, w] = verdictWord[d.level]; put(out, h("p", { class: "verdict " + c }, w), h("h2", { style: "font-size:34px;margin-bottom:12px" }, `${d.name} (${d.symbol})`), h("div", { class: "two", style: "margin-top:0" }, h("ul", { class: "marks", style: "font-size:18.5px;margin:0" }, d.signals.map((x) => mark({ level: x.good ? "pass" : d.level === "high" ? "block" : "warn", text: x.text }))), h("dl", { class: "rows" }, [["Contract", h("a", { href: `${EXPLORER}/token/${d.address}`, ...outside }, short(d.address))], ["Supply", d.supply], ["Clanker", d.launchStatus ?? "Launched elsewhere"]].map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b))))), d.level !== "high" && h("div", { class: "acts" }, h("a", { class: "btn", href: d.stock ? "/asset?t=" + d.symbol : "/swap?token=" + d.address }, d.stock ? "See the price" : "Swap into it"))); }
         else if (d.kind === "transaction") out.replaceChildren(h("p", { class: "verdict " + (d.status === "failed" ? "block" : d.status === "succeeded" ? "pass" : "warn") }, { succeeded: "Succeeded", failed: "Failed" }[d.status] ?? "Waiting"), h("p", { style: "font-size:20px;white-space:pre-line;max-width:44em" }, d.text), h("div", { class: "acts" }, h("a", { class: "btn white", href: d.explorer, ...outside }, "See it on the explorer")));
         else out.replaceChildren(h("p", { class: "verdict " + (d.clean ? "pass" : "block") }, d.clean ? "All clear" : "Confirm it first"), h("ul", { class: "marks", style: "font-size:19px" }, (d.clean ? [{ level: "pass", text: "No hidden instructions, pressure or invisible characters." }] : d.findings.map((x) => ({ level: "block", text: x }))).map(mark), d.addresses.map((x) => mark({ level: "warn", text: `Mentions ${x}. Confirm it with the person you know, another way.` }))));
       } catch (e) { out.replaceChildren(h("p", { class: "err", role: "alert" }, e.message)); }
@@ -411,7 +410,7 @@ const pages = {
     const list = $("#gaps"), load = async () => {
       try {
         const { markets, ts } = await get("/markets"), g = markets.filter((m) => m.gapPct !== null).sort((a, b) => b.gapPct - a.gapPct), top = Math.max(1, ...g.map((m) => Math.abs(m.gapPct))); $("#barnote").textContent = `Prices from ${ago(ts)}`;
-        list.replaceChildren(...(g.length ? g.map((m) => { const w = (Math.abs(m.gapPct) / top) * 40, up = m.gapPct >= 0; return h("li", {}, h("a", { href: "/asset?t=" + m.symbol }, m.symbol), h("div", { class: "g" }, h("i", { class: up ? "" : "lo", style: `${up ? "left" : "right"}:50%;width:${w}%` }), h("small", { style: `${up ? "right" : "left"}:calc(50% + 10px)` }, `${usd(m.price)} on chain, ${usd(m.official)} at Robinhood`)), h("span", { style: `color:${up ? "#8df0c4" : "#ffb0cb"}` }, pct(m.gapPct))); }) : [h("li", { style: "display:block;padding:24px 0" }, "Robinhood's prices are loading. They refresh every ten minutes.")]));
+        list.replaceChildren(...(g.length ? g.map((m) => { const w = (Math.abs(m.gapPct) / top) * 40, up = m.gapPct >= 0; return h("li", {}, h("a", { href: "/asset?t=" + m.symbol }, m.symbol), h("div", { class: "g" }, h("i", { class: up ? "" : "lo", style: `${up ? "left" : "right"}:50%;width:${w}%` }), h("small", { style: `${up ? "right" : "left"}:calc(50% + 10px)` }, `${usd(m.price)} on chain, ${usd(m.official)} reference`)), h("span", { style: `color:${up ? "#8df0c4" : "#ffb0cb"}` }, pct(m.gapPct))); }) : [h("li", { style: "display:block;padding:24px 0" }, "Reference prices are loading.")]));
       } catch (e) { if (!list.children.length) list.replaceChildren(h("li", { style: "display:block" }, e.message)); }
     };
     load(); every(() => { if (!document.hidden) load(); }, 30_000);
@@ -420,11 +419,11 @@ const pages = {
   radar() {
     const list = $("#list"), s = { v: "", q: "" }; let timer;
     const load = async () => {
-      if (!list.children.length) list.replaceChildren(h("p", {}, "Reading Pons", dots()));
+      if (!list.children.length) list.replaceChildren(h("p", {}, "Reading Clanker", dots()));
       try {
-        const { launches: rows, synced } = await get(`/launches?limit=48${s.v ? "&version=" + s.v : ""}${s.q ? "&search=" + encodeURIComponent(s.q) : ""}`);
+        const { launches: rows, synced } = await get(`/launches?limit=48${s.v ? "&pair=" + s.v : ""}${s.q ? "&search=" + encodeURIComponent(s.q) : ""}`);
         if (!rows.length) return list.replaceChildren(h("p", { class: "quiet" }, synced ? "Nothing matches. Try another name." : "The list is still filling. Check back in a minute."));
-        list.replaceChildren(...rows.map((r) => h("article", { class: "tick " + r.version }, h("header", {}, h("span", {}, r.status ?? ""), h("span", {}, ago(r.ts))), h("div", { class: "b" }, h("h3", {}, r.name || "Unnamed"), h("p", { class: "quiet" }, `${r.symbol || "no ticker"}, paired with ${r.pairSymbol ?? "a token"}`), r.version === "v2" && r.progressPct != null && [h("div", { class: "prog" }, h("i", { style: `width:${Math.min(100, r.progressPct)}%` })), h("p", { class: "quiet", style: "font-size:15.5px;margin-top:4px" }, `${r.progressPct}% of the curve`)], r.twins > 0 && h("p", { class: "warn", style: "font-size:15.5px;margin-top:6px" }, `${r.twins} other${r.twins > 1 ? "s" : ""} with this ticker`)), h("footer", {}, h("a", { href: "/check?q=" + r.token }, "Check"), h("a", { href: "/swap?token=" + r.token }, "Swap")))));
+        list.replaceChildren(...rows.map((r) => h("article", { class: "tick " + (r.pairSymbol === "ETH" ? "v3" : "v2") }, h("header", {}, h("span", {}, r.buyFeePct == null ? "New" : `Creator fee ${r.buyFeePct}%`), h("span", {}, ago(r.ts))), h("div", { class: "b" }, h("h3", {}, r.name || "Unnamed"), h("p", { class: "quiet" }, `${r.symbol || "no ticker"}, paired with ${r.pairSymbol ?? "a token"}`), r.twins > 0 && h("p", { class: "warn", style: "font-size:15.5px;margin-top:6px" }, `${r.twins} other${r.twins > 1 ? "s" : ""} with this ticker`)), h("footer", {}, h("a", { href: "/check?q=" + r.token }, "Check"), h("a", { href: "/swap?token=" + r.token }, "Swap")))));
       } catch (e) { if (list.children.length < 2) list.replaceChildren(h("p", { class: "err" }, e.message)); }
     };
     $$("#tabs button").forEach((b) => b.addEventListener("click", () => { s.v = b.dataset.v; $$("#tabs button").forEach((o) => o.setAttribute("aria-pressed", o === b)); load(); }));
@@ -474,7 +473,7 @@ const pages = {
         const how = h("div"), fill = () => how.replaceChildren(...apps[app].flatMap(([t, f]) => [h("p", { style: "margin-top:20px" }, t), line(f())])); fill();
         const tabs = h("div", { class: "tabs" }, Object.keys(apps).map((a) => h("button", { type: "button", "aria-pressed": a === app, onclick: (e) => { app = a; $$("button", tabs).forEach((b) => b.setAttribute("aria-pressed", b === e.currentTarget)); fill(); } }, a)));
         box.replaceChildren(top(), tabs, how, h("div", { class: "acts" }, h("button", { class: "btn ink", type: "button", onclick: () => go(3) }, "It is connected"), back(1)));
-      } else box.replaceChildren(top(), h("h2", { style: "font-size:32px;margin-bottom:8px" }, "Say one of these to your AI"), ...["Use Averent to check what my wallet holds.", "Which stock tokens moved the most today? Show the gap to Robinhood's price.", "Prepare a basket of 0.02 ETH: half NVDA, half GLD."].map(line), h("div", { class: "acts" }, back(2), h("a", { class: "btn white", href: "/docs#limits" }, "Read about limits")));
+      } else box.replaceChildren(top(), h("h2", { style: "font-size:32px;margin-bottom:8px" }, "Say one of these to your AI"), ...["Use Averent to check what my wallet holds.", "Which stock tokens moved the most today? Show the gap to the reference price.", "Prepare a basket of 0.02 ETH: half NVDA, half GOOGL."].map(line), h("div", { class: "acts" }, back(2), h("a", { class: "btn white", href: "/docs#limits" }, "Read about limits")));
     }
     draw();
   },
@@ -501,7 +500,7 @@ const pages = {
   },
 
   async status() {
-    const box = $("#stat"), load = async () => { const s = await status(); box.replaceChildren(...(s ? [["Robinhood Chain", s.rpc ? "Working" : "Not answering"], ["Latest block", s.block?.toLocaleString("en-US") ?? "Unknown"], ["Block age", s.blockAgeSeconds === null ? "Unknown" : `${s.blockAgeSeconds} s`], ["Launch index", s.launchIndexBlock && s.block ? (s.block - s.launchIndexBlock < 9000 ? "Up to date" : `${(s.block - s.launchIndexBlock).toLocaleString("en-US")} blocks behind`) : "Starting"], ["Swap fee", `${s.feePct}%`]] : [["Server", "Not answering"]]).map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))); };
+    const box = $("#stat"), load = async () => { const s = await status(); box.replaceChildren(...(s ? [["Base", s.rpc ? "Working" : "Not answering"], ["Latest block", s.block?.toLocaleString("en-US") ?? "Unknown"], ["Block age", s.blockAgeSeconds === null ? "Unknown" : `${s.blockAgeSeconds} s`], ["Launch index", s.launchIndexBlock && s.block ? (s.block - s.launchIndexBlock < 5000 ? "Up to date" : `${(s.block - s.launchIndexBlock).toLocaleString("en-US")} blocks behind`) : "Starting"], ["Swap fee", `${s.feePct}%`]] : [["Server", "Not answering"]]).map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b)))); };
     load(); every(() => { if (!document.hidden) load(); }, 12_000);
   },
 };

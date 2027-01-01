@@ -1,6 +1,6 @@
 import { decodeFunctionData, hexToBigInt, toFunctionSelector, zeroAddress, type Address, type Hex } from "viem";
 import { abi, amountText, clean, fmt, reason, same, short, type Ctx, type Token } from "./chain";
-import { ethValue, ponsLaunch, type Launch } from "./swap";
+import { clankerLaunch, ethValue, type Launch } from "./swap";
 import { stockByAddress, stocks } from "./stocks";
 
 export type Level = "pass" | "warn" | "block";
@@ -22,7 +22,7 @@ export async function isPaused(c: Ctx, wallet: Address): Promise<boolean> {
 }
 
 /** Runs the exact transaction against the latest block without sending it. */
-export async function simulate(c: Ctx, tx: { from: Address; to: Address; value: bigint; data: Hex }): Promise<{ check: Check; gas: bigint | null; result: Hex | null }> {
+export async function simulate(c: Ctx, tx: { from: Address; to: Address; value: bigint; data: Hex }, tries = 2): Promise<{ check: Check; gas: bigint | null; result: Hex | null }> {
   try {
     const [call, gas] = await Promise.all([
       c.client.call({ account: tx.from, to: tx.to, value: tx.value, data: tx.data }),
@@ -31,6 +31,9 @@ export async function simulate(c: Ctx, tx: { from: Address; to: Address; value: 
     return { check: { id: "simulation", level: "pass", text: "Simulated on the latest block and it goes through." }, gas, result: call.data ?? null };
   } catch (e) {
     const r = reason(e);
+    if (!r.reverted) console.error("simulate", tries, String((e as any)?.details ?? (e as any)?.message ?? e).slice(0, 300));
+    // A busy network gets another try. A transaction that does not go through is final.
+    if (!r.reverted && tries > 1) { await new Promise((ok) => setTimeout(ok, 500)); return simulate(c, tx, tries - 1); }
     return {
       check: { id: "simulation", level: "block", text: r.reverted ? `The simulation did not go through${r.text ? `: ${r.text}` : "."}` : "The simulation could not reach the network, so nothing was prepared. Try again in a moment." },
       gas: null, result: null,
@@ -49,8 +52,8 @@ export async function recipientChecks(c: Ctx, to: Address, from: Address, policy
   if (twin) return [{ id: "recipient", level: "block", text: `${to} looks like ${twin} but is a different address. Use the address you saved.` }];
   const [code, nonce, balance] = await Promise.all([c.client.getCode({ address: to }), c.client.getTransactionCount({ address: to }), c.client.getBalance({ address: to })]);
   if (code && code !== "0x") out.push({ id: "recipient", level: "warn", text: "The recipient is a contract. Confirm that it accepts this token." });
-  else if (nonce === 0 && balance === 0n) out.push({ id: "recipient", level: "warn", text: "The recipient has no history on Robinhood Chain. Compare the address once more." });
-  else out.push({ id: "recipient", level: "pass", text: "The recipient is an active wallet on Robinhood Chain." });
+  else if (nonce === 0 && balance === 0n) out.push({ id: "recipient", level: "warn", text: "The recipient has no history on Base. Compare the address once more." });
+  else out.push({ id: "recipient", level: "pass", text: "The recipient is an active wallet on Base." });
   return out;
 }
 
@@ -74,7 +77,7 @@ export async function limitChecks(c: Ctx, spend: { token: Token; amount: bigint 
 }
 
 export async function spenderChecks(c: Ctx, spender: Address): Promise<Check[]> {
-  const known: [Address, string][] = [[c.a.v3Router, "Uniswap v3 router"], [c.a.permit2, "Permit2"], [c.a.universalRouter, "Uniswap Universal Router"]];
+  const known: [Address, string][] = [[c.a.aeroRouter, "Aero router"], [c.a.v3Router, "Uniswap v3 router"], [c.a.permit2, "Permit2"], [c.a.universalRouter, "Uniswap Universal Router"]];
   const hit = known.find(([a]) => same(a, spender));
   if (hit) return [{ id: "spender", level: "pass", text: `The spender is the ${hit[1]}.` }];
   const code = await c.client.getCode({ address: spender });
@@ -98,12 +101,12 @@ const POWERS: [string, string][] = [
   ["function setTradingEnabled(bool)", "switch trading off"],
 ];
 const POWER_SELECTORS = POWERS.map(([sig, what]) => [toFunctionSelector(sig).slice(2), what] as const);
-const FAMOUS = ["ETH", "WETH", "USDG", "PONS", "USDC", "USDT", "BTC", "WBTC"];
+const FAMOUS = ["ETH", "WETH", "USDC", "USDT", "BTC", "WBTC", "CBBTC", "CBETH", "AERO"];
 
 export type ScanLevel = "clear" | "review" | "high";
 export interface Scan {
   token: Token; level: ScanLevel; signals: { good: boolean; text: string }[];
-  supply: string; owner: Address | null; launch: Launch | null; launchStatus: string | null; progressPct: number | null;
+  supply: string; owner: Address | null; launch: Launch | null; launchStatus: string | null;
 }
 
 export async function scanToken(c: Ctx, token: Token): Promise<Scan> {
@@ -111,7 +114,7 @@ export async function scanToken(c: Ctx, token: Token): Promise<Scan> {
   const [code, impl, launch, mc] = await Promise.all([
     c.client.getCode({ address: at }),
     c.client.getStorageAt({ address: at, slot: "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc" }),
-    ponsLaunch(c, at),
+    clankerLaunch(c, at),
     c.client.multicall({ contracts: [
       { address: at, abi: abi.erc20, functionName: "totalSupply" },
       { address: at, abi: abi.ownable, functionName: "owner" },
@@ -119,35 +122,32 @@ export async function scanToken(c: Ctx, token: Token): Promise<Scan> {
   ]);
   const supply = mc[0].status === "success" ? (mc[0].result as bigint) : 0n;
   const owner = mc[1].status === "success" && !same(mc[1].result as string, zeroAddress) ? (mc[1].result as Address) : null;
-  const stock = stockByAddress(c, at), trusted = !!stock || [c.a.weth, c.a.usdg, c.a.pons].some((k) => same(k, at));
+  const stock = stockByAddress(c, at), trusted = !!stock || [c.a.weth, c.a.usdc, c.a.btc].some((k) => same(k, at));
   const signals: Scan["signals"] = [];
   let level: ScanLevel = "clear";
   const raise = (to: ScanLevel) => { if (level !== "high") level = to; };
 
   const ticker = token.symbol.toUpperCase().replace(/^\$/, "");
-  if (!trusted && (FAMOUS.includes(ticker) || stocks(c).some((x) => x.symbol === ticker))) {
+  if (!trusted && (FAMOUS.includes(ticker) || stocks(c).some((x) => x.symbol === ticker || x.symbol + "C" === ticker.replace(".", "")))) {
     level = "high";
     signals.push({ good: false, text: `Uses the ticker ${token.symbol}, but this is not the known ${token.symbol} contract.` });
   }
   if (impl && hexToBigInt(impl) !== 0n && !trusted) { raise("review"); signals.push({ good: false, text: "The contract is upgradeable, so its rules can change." }); }
   const body = (code ?? "").toLowerCase();
   const powers = [...new Set(POWER_SELECTORS.filter(([s]) => body.includes("63" + s)).map(([, w]) => w))];
-  if (stock) signals.push({ good: true, text: `This is the ${stock.symbol} contract on Robinhood's own token list.` });
+  if (stock) signals.push({ good: true, text: `This is the ${stock.symbol} contract on Coinbase's own token list.` });
   else if (trusted) signals.push({ good: true, text: "This is the known contract for this token." });
   else if (owner && powers.length) { raise("review"); signals.push({ good: false, text: `The owner can ${powers.join(", ")}.` }); }
   else if (owner) signals.push({ good: true, text: "It has an owner, and no mint, block or pause function was found." });
   else signals.push({ good: true, text: "No active owner." });
 
-  let launchStatus: string | null = null, progressPct: number | null = null;
+  let launchStatus: string | null = null;
   if (launch) {
-    signals.push({ good: true, text: `Launched on Pons ${launch.version} by ${short(launch.deployer)}.` });
-    if (launch.version === "v3") { launchStatus = "Live pool"; signals.push({ good: true, text: "Launch liquidity is locked by Pons." }); }
-    else if (launch.phase === 0) {
-      const raised = await c.client.readContract({ address: launch.curve, abi: abi.curve, functionName: "realQuoteReserve" }).catch(() => null);
-      progressPct = raised !== null && launch.threshold ? Number((raised * 10_000n) / launch.threshold) / 100 : null;
-      launchStatus = "On the bonding curve";
-      if (progressPct !== null) signals.push({ good: true, text: `${progressPct}% of the way to graduation.` });
-    } else { launchStatus = "Graduated"; signals.push({ good: true, text: "Graduated, and launch liquidity is locked by Pons." }); }
+    launchStatus = "Live pool";
+    signals.push({ good: true, text: `Launched on Clanker by ${short(launch.deployer)}.` }, { good: true, text: "Launch liquidity is locked for good, and the supply is fixed." });
+    const { buyFeePct: buy, sellFeePct: sell } = launch, fees = `Each buy pays the token's creator fee of ${buy}%, and each sell ${sell}%. Quotes already include it.`;
+    if (Math.max(buy, sell) > 5) raise("review");
+    signals.push({ good: Math.max(buy, sell) <= 5, text: fees });
     if (supply > 0n) {
       const held = await c.client.readContract({ address: at, abi: abi.erc20, functionName: "balanceOf", args: [launch.deployer] }).catch(() => 0n);
       const pct = Number((held * 10_000n) / supply) / 100;
@@ -157,10 +157,10 @@ export async function scanToken(c: Ctx, token: Token): Promise<Scan> {
   } else if (!trusted) {
     const probe = supply / 100_000n;
     const v = probe > 0n ? await ethValue(c, token, probe, zeroAddress).catch(() => null) : null;
-    if (v === null) { raise("review"); signals.push({ good: false, text: "No Uniswap or Pons pool was found yet." }); }
+    if (v === null) { raise("review"); signals.push({ good: false, text: "No Aero, Uniswap or Clanker pool quotes a sell price right now." }); }
     else signals.push({ good: true, text: "A pool quotes a sell price." });
   }
-  return { token, level, signals, supply: `${fmt(supply, token.decimals, 2)}`, owner, launch, launchStatus, progressPct };
+  return { token, level, signals, supply: `${fmt(supply, token.decimals, 2)}`, owner, launch, launchStatus };
 }
 
 /** Looks for hidden instructions in text an agent picked up from outside. */
@@ -194,7 +194,7 @@ export function readPermit(data: any, c: Ctx, now = Math.floor(Date.now() / 1000
     : /^Permit(Witness)?TransferFrom$/.test(type) ? [{ amount: m.permitted?.amount, until: m.deadline }]
     : null;
   if (!permits) return { kind: clean(type) || "Unknown", checks: [{ id: "type", level: "warn", text: "This is not a token permit that Averent can read. Sign it only if you know what it does." }] };
-  if (d.chainId !== undefined && Number(d.chainId) !== 4663) checks.push({ id: "chain", level: "block", text: `It is meant for chain ${clean(d.chainId, 12)}, not Robinhood Chain.` });
+  if (d.chainId !== undefined && Number(d.chainId) !== 8453) checks.push({ id: "chain", level: "block", text: `It is meant for chain ${clean(d.chainId, 12)}, not Base.` });
   for (const p of permits) {
     const a = n(p.amount), t = n(p.until);
     checks.push(a === null || a >= MAX160 ? { id: "amount", level: "block", text: "It allows an unlimited amount." } : { id: "amount", level: "pass", text: "The amount is limited." });
@@ -204,8 +204,8 @@ export function readPermit(data: any, c: Ctx, now = Math.floor(Date.now() / 1000
     else checks.push({ id: "expiry", level: "pass", text: "It expires within a day." });
   }
   const spender = String(m.spender ?? "");
-  const known = [c.a.v3Router, c.a.universalRouter, c.a.permit2].some((k) => same(k, spender));
-  checks.push(known ? { id: "spender", level: "pass", text: "The spender is a known Uniswap contract." } : { id: "spender", level: "warn", text: `The spender ${clean(spender, 42) || "is missing"} is outside the known list.` });
+  const known = [c.a.aeroRouter, c.a.v3Router, c.a.universalRouter, c.a.permit2].some((k) => same(k, spender));
+  checks.push(known ? { id: "spender", level: "pass", text: "The spender is a known Aero or Uniswap contract." } : { id: "spender", level: "warn", text: `The spender ${clean(spender, 42) || "is missing"} is outside the known list.` });
   return { kind: type, checks };
 }
 

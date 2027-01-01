@@ -1,6 +1,6 @@
 # Averent
 
-The AI terminal for Robinhood Chain (chain ID 4663). Type what you want, read the slip, sign in your own wallet.
+The AI terminal for Base (chain ID 8453). Type what you want, read the slip, sign in your own wallet.
 
 **Live:** https://useaverent.xyz · **X:** https://x.com/useaverent
 
@@ -16,9 +16,9 @@ The AI terminal for Robinhood Chain (chain ID 4663). Type what you want, read th
 ## Features
 
 - **Terminal**: commands and everyday language
-- **Swaps**: Uniswap v3, Uniswap v4 and Pons, including ETH to USDG to token in one transaction
+- **Swaps**: Aero, Uniswap v3, Uniswap v4 and Clanker, including two-step routes through WETH or USDC
 - **Baskets**: two to eight assets in one transaction
-- **Markets**: stock token and ETF prices next to Robinhood's own price
+- **Markets**: Coinbase stock token and ETF prices next to the Chainlink reference price, for the assets that have one
 - **Checks**: token scans, look-alike addresses, copied tickers, approvals, permits and hidden instructions in text
 - **MCP server**: 19 tools for AI agents at `/mcp`. Agents prepare, the person signs.
 
@@ -27,10 +27,10 @@ The AI terminal for Robinhood Chain (chain ID 4663). Type what you want, read th
 ```
 price NVDA
 buy $5 of ORCL
-buy $20 of 60% NVDA + 40% AAPL
+buy $20 of 60% NVDA + 40% GOOGL
 sell all NVDA
-check PONS
-revoke USDG
+check cbBTC
+revoke USDC
 ```
 
 ## Run it on your computer
@@ -43,7 +43,7 @@ npm run verify
 npm run dev
 ```
 
-`npm run verify` tests everything against the real Robinhood Chain. It signs nothing and sends nothing.
+`npm run verify` tests everything against the real Base. It signs nothing and sends nothing.
 `npm run dev` opens the site at http://localhost:8787. The AI needs a Cloudflare sign-in.
 
 If the public RPC is busy, create a file named `.dev.vars` with your own:
@@ -65,8 +65,8 @@ npm run history
 | --- | --- | --- |
 | `FEE_WALLET` | `wrangler.jsonc` | Public address that receives the swap fee. Empty means no fee. |
 | `FEE_BPS` | `wrangler.jsonc` | Swap fee in basis points. 50 is 0.5%. |
-| `STOCK_CLOSED_COUNTRIES` | `wrangler.jsonc` | Countries where Robinhood Stock Tokens are not offered |
-| `url`, `x`, `telegram` | `site/config.json` | Site address and social links |
+| `STOCK_CLOSED_COUNTRIES` | `wrangler.jsonc` | Countries where Coinbase stock tokens are not offered |
+| `url`, `x`, `github`, `telegram` | `site/config.json` | Site address and social links |
 
 Run `npm run deploy` after a change. useaverent.xyz charges a 0.5% swap fee, always shown on the slip.
 
@@ -79,13 +79,14 @@ Run `npm run deploy` after a change. useaverent.xyz charges a 0.5% swap fee, alw
 | `src/swap.ts` | Routes and baskets |
 | `src/checks.ts`, `src/drafts.ts` | Checks and slips |
 | `src/markets.ts`, `src/stocks.ts` | Prices, charts and stock token addresses |
-| `src/launches.ts` | New tokens on Pons |
+| `src/reads.ts` | Lightweight chain reads for prices |
+| `src/launches.ts` | New tokens on Clanker |
 | `site/` | Pages, style and browser code. The build writes them to `public/`. |
 | `scripts/` | Setup, price history and tests |
 
 Built with TypeScript, viem, Cloudflare Workers, D1 and Workers AI.
 
-Averent is an independent project on Robinhood Chain.
+Averent is an independent project on Base.
 
 ## License
 

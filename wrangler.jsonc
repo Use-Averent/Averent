@@ -14,22 +14,23 @@
   },
   "ai": { "binding": "AI" },
   "d1_databases": [
-    { "binding": "DB", "database_name": "averent-db", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "averent-base-db", "database_id": "00000000-0000-0000-0000-000000000000" }
   ],
   "ratelimits": [
-    { "name": "RATE", "namespace_id": "4663", "simple": { "limit": 90, "period": 60 } },
-    { "name": "RATE_AI", "namespace_id": "4664", "simple": { "limit": 20, "period": 60 } }
+    { "name": "RATE", "namespace_id": "8453", "simple": { "limit": 90, "period": 60 } },
+    { "name": "RATE_AI", "namespace_id": "8454", "simple": { "limit": 20, "period": 60 } }
   ],
   "workers_dev": true,
+  // Visits keep the data fresh too (upkeep in src/index.ts). The timer covers the quiet hours.
   "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true },
   "vars": {
     // Free public RPC. For your own provider run: npx wrangler secret put PRIVATE_RPC_URL
-    "RPC_URL": "https://rpc.mainnet.chain.robinhood.com",
-    // Used in this order when the first one is busy, which happens often from Cloudflare.
-    "RPC_BACKUPS": "https://robinhood-rpc.publicnode.com,https://robinhood.drpc.org",
+    "RPC_URL": "https://base-rpc.publicnode.com",
+    // Used in this order when the first one is busy.
+    "RPC_BACKUPS": "https://mainnet.base.org,https://base.drpc.org,https://base.gateway.tenderly.co,https://base-mainnet.public.blastapi.io,https://base.public.blockpi.network/v1/rpc/public,https://base-public.nodies.app",
     // Reads new token launches when the first one is busy.
-    "LOGS_BACKUP": "https://4663.rpc.thirdweb.com",
+    "LOGS_BACKUP": "https://8453.rpc.thirdweb.com",
     // Swap fee in basis points (50 = 0.50%, maximum 100). It is only charged
     // when FEE_WALLET holds an address, and it is always shown on the slip.
     "FEE_BPS": "50",
@@ -37,7 +38,7 @@
     // Your token. When filled in, it appears in the menu bar on every page.
     "TOKEN_ADDRESS": "",
     "TOKEN_SYMBOL": "",
-    // Countries where Robinhood Stock Tokens are not offered.
-    "STOCK_CLOSED_COUNTRIES": "US,CA,GB,CH"
+    // Countries where Coinbase stock tokens are not offered.
+    "STOCK_CLOSED_COUNTRIES": "US,PR,GU,VI,AS,MP,UM,CA,GB,AU,SG"
   }
 }
